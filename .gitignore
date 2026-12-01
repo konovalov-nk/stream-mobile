@@ -5,3 +5,11 @@
 .beads-credential-key
 .beads/proxieddb/
 *.gate.lock*
+
+__pycache__/
+*.egg-info/
+/build/
+/dist/
+
+# Coherence manifest is bound to the local checkout path.
+/.coherence/project.toml
