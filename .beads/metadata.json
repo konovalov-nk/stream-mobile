@@ -1,0 +1,7 @@
+{
+  "database": "dolt",
+  "backend": "dolt",
+  "dolt_mode": "embedded",
+  "dolt_database": "stream_mobile",
+  "project_id": "c85e3a24-999d-4ebf-93d1-0c643bb985c7"
+}
