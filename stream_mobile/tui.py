@@ -15,9 +15,9 @@ class Browser:
         self.task = None
         self.next_status = 0
         self.last_record_key = float("-inf")
-        self.status = "Проверка соединения…"
+        self.status = "Checking connection…"
         self.online = False
-        self.message = "Открой камеру в режиме видео перед нажатием «Запись»."
+        self.message = "Open the camera in video mode before pressing Record."
         self.clips = []
         self.index = self.offset = 0
         self.confirm = None
@@ -49,7 +49,7 @@ class Browser:
                     was_online = self.online
                     self.online = value.state == "device"
                     address = value.endpoint or value.serial
-                    self.status = (f"В сети · {value.model or 'Android'} · {address}"
+                    self.status = (f"Online · {value.model or 'Android'} · {address}"
                                    if self.online else value.hint)
                     if self.online and not was_online:
                         self.refresh()
@@ -58,13 +58,13 @@ class Browser:
                     self.clips = value
                     index = min(self.index, max(len(value) - 1, 0))
                     self.index = next((i for i, clip in enumerate(value) if clip == previous), index)
-                    self.message = f"Готовых роликов: {len(value)}"
+                    self.message = f"Ready videos: {len(value)}"
                 elif action == "delete":
-                    self.message = f"Удалён: {value.name}"
+                    self.message = f"Deleted: {value.name}"
                     self.clips = [clip for clip in self.clips if clip != value]
                     self.index = min(self.index, max(len(self.clips) - 1, 0))
                 elif action == "download":
-                    self.message = f"Скачано: {value}"
+                    self.message = f"Downloaded: {value}"
                 else:
                     self.message = value
             if action == "status":
@@ -73,7 +73,7 @@ class Browser:
             self.start("status", lambda: self.phone.status(reconnect=True))
 
     def refresh(self):
-        self.start("refresh", self.phone.clips, "Читаю список…")
+        self.start("refresh", self.phone.clips, "Reading list…")
 
     def delete(self, clip):
         self.phone.delete(clip)
@@ -106,13 +106,13 @@ class Browser:
 
         line(0, "stream-mobile · S21+", curses.A_BOLD)
         if h < 12 or w < 46:
-            line(2, "Увеличь окно до 46×12. Q — выход.")
+            line(2, "Resize the window to at least 46×12. Q to quit.")
         else:
             line(1, self.status)
-            line(2, f"Скачивание → {self.directory}")
-            buttons(4, [("m", "[M] Зеркало"), ("r", "[R] Запись"), ("f", "[F] Обновить"), ("q", "[Q] Выход")])
-            buttons(5, [("d", "[D] Скачать"), ("x", "[X] Удалить")])
-            line(7, f"{'Дата':16} {'Размер':>10}   Ролик", curses.A_BOLD)
+            line(2, f"Downloading → {self.directory}")
+            buttons(4, [("m", "[M] Mirror"), ("r", "[R] Record"), ("f", "[F] Refresh"), ("q", "[Q] Quit")])
+            buttons(5, [("d", "[D] Download"), ("x", "[X] Delete")])
+            line(7, f"{'Date':16} {'Size':>10}   Video", curses.A_BOLD)
             rows = h - 10
             self.offset = min(self.offset, self.index, max(len(self.clips) - rows, 0))
             self.offset = max(self.offset, self.index - rows + 1)
@@ -120,14 +120,14 @@ class Browser:
                 selected = self.offset + row - 8 == self.index
                 line(row, f"{clip.date:16} {clip.mib:>10}   {clip.name}", curses.A_REVERSE if selected else 0)
             if not self.clips:
-                line(8, "Нет загруженного списка. Нажми F.")
+                line(8, "No list loaded yet. Press F.")
             if self.confirm:
                 self.buttons = []
-                line(h - 2, f"Удалить с телефона {self.confirm.name} ({self.confirm.mib})?", curses.A_BOLD)
-                buttons(h - 1, [("y", "[Y] Удалить"), ("n", "[Esc] Отмена")])
+                line(h - 2, f"Delete {self.confirm.name} ({self.confirm.mib}) from the phone?", curses.A_BOLD)
+                buttons(h - 1, [("y", "[Y] Delete"), ("n", "[Esc] Cancel")])
             else:
                 line(h - 2, self.task[2] if self.task and self.task[2] else self.message)
-                line(h - 1, f"↑↓ / мышь — выбор  ·  {self.index + 1 if self.clips else 0}/{len(self.clips)}")
+                line(h - 1, f"↑↓ / mouse — select  ·  {self.index + 1 if self.clips else 0}/{len(self.clips)}")
         screen.refresh()
 
     def mouse(self):
@@ -155,21 +155,21 @@ class Browser:
         if self.confirm:
             if key == "y" and not self.task:
                 clip, self.confirm = self.confirm, None
-                self.start("delete", lambda: self.delete(clip), "Удаляю…")
+                self.start("delete", lambda: self.delete(clip), "Deleting…")
             elif key in ("n", "\x1b", "q"):
                 self.confirm = None
-                self.message = "Удаление отменено."
+                self.message = "Deletion cancelled."
             return True
         if key == "q":
             if not self.task or self.task[0].done() or self.task[1] == "status":
                 return False
-            self.message = "Дождись завершения текущего действия."
+            self.message = "Wait for the current action to finish."
         if key == "r":
             now = time.monotonic()
             repeated = now - self.last_record_key < 0.6
             self.last_record_key = now
             if not self.task and not repeated:
-                self.start("record", self.phone.record, "Отправляю Start/Stop…")
+                self.start("record", self.phone.record, "Sending Start/Stop…")
             return True
         if key == curses.KEY_UP:
             self.select(self.index - 1)
@@ -181,13 +181,13 @@ class Browser:
             self.select(self.index + max(1, self.screen.getmaxyx()[0] - 10))
         elif not self.task:
             if key == "m":
-                self.start("mirror", self.phone.open_mirror, "Открываю зеркало…")
+                self.start("mirror", self.phone.open_mirror, "Opening mirror…")
             elif key == "f":
                 self.refresh()
             elif self.selected:
                 if key == "d":
                     clip = self.selected
-                    self.start("download", lambda: self.phone.download(clip, self.directory), f"Скачиваю {clip.name}…")
+                    self.start("download", lambda: self.phone.download(clip, self.directory), f"Downloading {clip.name}…")
                 elif key == "x":
                     self.confirm = self.selected
         return True
@@ -216,4 +216,4 @@ def run(phone, directory):
             curses.set_escdelay(150)
             curses.wrapper(lambda screen: Browser(screen, phone, directory, worker).loop())
         except curses.error as exc:
-            raise PhoneError(f"Не удалось открыть TUI: {exc}") from exc
+            raise PhoneError(f"Could not open the TUI: {exc}") from exc

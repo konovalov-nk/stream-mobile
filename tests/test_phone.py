@@ -64,7 +64,7 @@ class PhoneTests(unittest.TestCase):
             self.assertEqual(phone.serial, NAME)
             disconnected = phone.status(reconnect=True)
             self.assertEqual((disconnected.state, disconnected.serial), ("disconnected", NAME))
-            self.assertIn("не виден по mDNS", disconnected.hint)
+            self.assertIn("not visible over mDNS", disconnected.hint)
             recovered = phone.status(reconnect=True)
             self.assertEqual((recovered.serial, recovered.state), (new, "device"))
             connects = [call.args for call in adb.call_args_list if call.args[0] == "connect"]
@@ -75,9 +75,9 @@ class PhoneTests(unittest.TestCase):
         with patch("stream_mobile.phone.run_adb", side_effect=[
             result(), result(MDNS), result(), result(MDNS), result("failed to authenticate"), result(),
         ]) as adb:
-            self.assertIn("виден по mDNS, но ADB не подключён", phone.status().hint)
+            self.assertIn("visible over mDNS, but ADB is not connected", phone.status().hint)
             self.assertEqual(adb.call_count, 2)
-            self.assertIn("не авторизован", phone.status(reconnect=True).hint)
+            self.assertIn("not authorized", phone.status(reconnect=True).hint)
             self.assertIsNone(phone.serial)
 
     def test_does_not_auto_connect_if_several_advertised_phones(self):
@@ -141,7 +141,7 @@ class PhoneTests(unittest.TestCase):
                         self.assertEqual(list(Path(directory).iterdir()), [])
                     else:
                         self.assertEqual(phone.download(CLIP, directory), dest)
-                        with self.assertRaisesRegex(PhoneError, "существует"):
+                        with self.assertRaisesRegex(PhoneError, "already exists"):
                             phone.download(CLIP, directory)
                         self.assertEqual(dest.read_bytes(), payload)
 
@@ -174,7 +174,7 @@ class PhoneTests(unittest.TestCase):
 
     def test_stale_selection_never_deletes(self):
         with patch("stream_mobile.phone.run_adb", side_effect=[result(DEVICES), result("No result found.")]) as adb:
-            with self.assertRaisesRegex(PhoneError, "изменился"):
+            with self.assertRaisesRegex(PhoneError, "changed"):
                 Phone(SERIAL).delete(CLIP)
             self.assertEqual(adb.call_count, 2)
 

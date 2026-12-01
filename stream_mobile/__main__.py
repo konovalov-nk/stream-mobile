@@ -8,16 +8,16 @@ from .phone import Phone, PhoneError
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="stream-mobile")
     parser.add_argument("--serial", default=os.environ.get("STREAM_MOBILE_SERIAL"),
-                        help="Wi-Fi ADB serial или IP:порт")
+                        help="Wi-Fi ADB serial or IP:port")
     parser.add_argument("--downloads", default=os.environ.get("STREAM_MOBILE_DOWNLOADS", "~/Downloads"),
-                        help="папка скачивания (по умолчанию ~/Downloads)")
+                        help="download directory (default ~/Downloads)")
     commands = parser.add_subparsers(dest="command")
-    commands.add_parser("tui", help="открыть терминальный интерфейс (по умолчанию)")
-    commands.add_parser("record", help="один раз нажать Start/Stop в открытой камере")
+    commands.add_parser("tui", help="open the terminal UI (default)")
+    commands.add_parser("record", help="tap Start/Stop once in the open camera")
     phone_commands = commands.add_parser("phone").add_subparsers(dest="action", required=True)
     phone_commands.add_parser("status")
     connect = phone_commands.add_parser("connect")
-    connect.add_argument("address", nargs="?", help="адрес подключения, не адрес спаривания")
+    connect.add_argument("address", nargs="?", help="connect address, not the pairing address")
     file_commands = commands.add_parser("files").add_subparsers(dest="action", required=True)
     file_commands.add_parser("list")
     download = file_commands.add_parser("download")
@@ -31,7 +31,7 @@ def main(argv=None):
     try:
         if args.command in (None, "tui"):
             if not (sys.stdin.isatty() and sys.stdout.isatty()):
-                raise PhoneError("Для TUI нужен интерактивный терминал.")
+                raise PhoneError("The TUI needs an interactive terminal.")
             from .tui import run
             run(phone, args.downloads)
         elif args.command == "phone":
@@ -55,12 +55,12 @@ def main(argv=None):
         else:
             clip = phone.find(args.name)
             if not sys.stdin.isatty():
-                raise PhoneError("Удаление требует подтверждения в интерактивном терминале.")
-            if input(f"Удалить с телефона {clip.name} ({clip.mib})? [y/N] ").lower() != "y":
-                print("Отменено.")
+                raise PhoneError("Deletion requires confirmation in an interactive terminal.")
+            if input(f"Delete {clip.name} ({clip.mib}) from the phone? [y/N] ").lower() != "y":
+                print("Cancelled.")
                 return 1
             phone.delete(clip)
-            print(f"Удалён: {clip.name}")
+            print(f"Deleted: {clip.name}")
     except (PhoneError, OSError) as exc:
         print(f"stream-mobile: {exc}", file=sys.stderr)
         return 1

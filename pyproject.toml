@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "stream-mobile"
-version = "0.1.1"
+version = "0.1.2"
 description = "Remote Samsung camera controls and video browser"
 readme = "README.md"
 requires-python = ">=3.10"

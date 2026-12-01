@@ -18,7 +18,7 @@ ENDPOINT = re.compile(r"(?:[a-zA-Z0-9][a-zA-Z0-9.-]*|\[[0-9a-fA-F:]+\]):[0-9]{1,
 CONNECT_SERVICE = "_adb-tls-connect._tcp"
 SERVICE_SUFFIX = "." + CONNECT_SERVICE
 ROW = re.compile(r"Row: \d+ _id=(\d+), _display_name=(.+), _size=(\d+), date_modified=(\d+)")
-RECORD_SENT = "Клавиша Start/Stop отправлена. Проверь таймер в зеркале."
+RECORD_SENT = "Start/Stop key sent. Check the timer in the mirror."
 
 
 class PhoneError(Exception):
@@ -57,11 +57,11 @@ def run_adb(*args, timeout=8):
             text=True, errors="replace", timeout=timeout,
         )
     except FileNotFoundError as e:
-        raise PhoneError("Не найден adb (на Arch: android-tools).") from e
+        raise PhoneError("adb not found (on Arch: android-tools).") from e
     except subprocess.TimeoutExpired as e:
-        raise PhoneError("ADB не ответил вовремя. Проверь связь и результат команды.") from e
+        raise PhoneError("ADB did not answer in time. Check the connection and the command result.") from e
     if result.returncode:
-        raise PhoneError(result.stderr.strip() or result.stdout.strip() or "Ошибка ADB.")
+        raise PhoneError(result.stderr.strip() or result.stdout.strip() or "ADB error.")
     return result
 
 
@@ -107,7 +107,7 @@ def parse_clips(text):
     for line in text.splitlines():
         match = ROW.fullmatch(line)
         if not match:
-            raise PhoneError("Не удалось прочитать список видео из Android MediaStore.")
+            raise PhoneError("Could not read the video list from Android MediaStore.")
         id_, name, size, modified = match.groups()
         if name in {".", ".."} or "/" in name or not name.isprintable():
             continue
@@ -145,11 +145,11 @@ class Phone:
             if not candidates:
                 candidates = set(services) | {serial for serial in devices if serial.endswith(SERVICE_SUFFIX)}
             if len(candidates) > 1:
-                raise PhoneError("Несколько телефонов по Wi-Fi. Выбери --serial: " + ", ".join(sorted(candidates)))
+                raise PhoneError("Several phones over Wi-Fi. Choose --serial: " + ", ".join(sorted(candidates)))
             if not candidates:
                 if discovery_error:
-                    raise PhoneError(f"Не удалось проверить mDNS: {discovery_error}") from discovery_error
-                raise PhoneError("Телефон не виден по mDNS. Проверь Wi-Fi и Wireless debugging.")
+                    raise PhoneError(f"Could not check mDNS: {discovery_error}") from discovery_error
+                raise PhoneError("Phone is not visible over mDNS. Check Wi-Fi and Wireless debugging.")
             target = candidates.pop()
 
         endpoint = services.get(target, target if self.fixed_endpoint else None)
@@ -178,15 +178,15 @@ class Phone:
         state = available[0].state if available else "disconnected"
         model = available[0].model if available else ""
         if state == "unauthorized" or rejected:
-            hint = "ADB не авторизован. Проверь Paired devices на телефоне."
+            hint = "ADB is not authorized. Check Paired devices on the phone."
         elif self.fixed_endpoint:
-            hint = f"Нет связи с {target}. Проверь адрес подключения и Wireless debugging."
+            hint = f"No connection to {target}. Check the connect address and Wireless debugging."
         elif endpoint:
-            hint = "Телефон виден по mDNS, но ADB не подключён. Проверь спаривание."
+            hint = "Phone is visible over mDNS, but ADB is not connected. Check pairing."
         elif discovery_error:
-            hint = f"Не удалось проверить mDNS: {discovery_error}"
+            hint = f"Could not check mDNS: {discovery_error}"
         else:
-            hint = "Телефон не виден по mDNS. Проверь Wi-Fi и Wireless debugging."
+            hint = "Phone is not visible over mDNS. Check Wi-Fi and Wireless debugging."
         return Device(target, state, model, endpoint, hint)
 
     def connected(self, *, reconnect=False):
@@ -197,7 +197,7 @@ class Phone:
 
     def open_mirror(self):
         if self.mirror_process is not None and self.mirror_process.poll() is None:
-            return "Зеркало уже открыто."
+            return "Mirror is already open."
         serial = self.connected(reconnect=True)
         try:
             self.mirror_process = subprocess.Popen(
@@ -209,10 +209,10 @@ class Phone:
             try:
                 self.mirror_process.wait(timeout=0.4)
             except subprocess.TimeoutExpired:
-                return "Запущено зеркало scrcpy."
-            raise PhoneError("scrcpy не открылось. Проверь графическую сессию Arch VM.")
+                return "scrcpy mirror started."
+            raise PhoneError("scrcpy did not open. Check the Arch VM display session.")
         except FileNotFoundError as e:
-            raise PhoneError("Не найден scrcpy.") from e
+            raise PhoneError("scrcpy not found.") from e
 
     @staticmethod
     def shell(serial, *args):
@@ -223,7 +223,7 @@ class Phone:
         windows = self.shell(serial, "dumpsys", "window", "displays")
         focused = re.findall(r"mCurrentFocus=Window\{[^\n}]+? ([\w.]+)/", windows)
         if focused != [CAMERA]:
-            raise PhoneError("Клавиша не отправлена: открой Samsung Camera в режиме видео.")
+            raise PhoneError("Key not sent: open Samsung Camera in video mode.")
         self.shell(serial, "input", "keyevent", "KEYCODE_VOLUME_UP")
         return RECORD_SENT
 
@@ -247,12 +247,12 @@ class Phone:
     def find(self, name):
         matches = [clip for clip in self.clips() if clip.name == name]
         if len(matches) != 1:
-            raise PhoneError("Нужен точный и уникальный файл из files list.")
+            raise PhoneError("Need an exact, unique file name from files list.")
         return matches[0]
 
     def check_clip(self, serial, clip):
         if self.query(serial, f"_id={clip.id}") != [clip]:
-            raise PhoneError("Ролик изменился или больше недоступен. Обнови список.")
+            raise PhoneError("Video changed or is no longer available. Refresh the list.")
 
     def download(self, clip, directory):
         serial = self.connected()
@@ -261,18 +261,18 @@ class Phone:
         directory.mkdir(parents=True, exist_ok=True)
         final = directory / clip.name
         if os.path.lexists(final):
-            raise PhoneError(f"Файл уже существует: {final}")
+            raise PhoneError(f"File already exists: {final}")
         with TemporaryDirectory(prefix=".stream-mobile-", dir=directory) as work:
             temp = Path(work) / "video.part"
             run_adb("-s", serial, "pull", f"{CAMERA_DIR}/{clip.name}", str(temp), timeout=3600)
             if not temp.is_file() or temp.stat().st_size != clip.size:
-                raise PhoneError("Не удалось скачать ролик целиком.")
+                raise PhoneError("Could not download the whole video.")
             self.check_clip(serial, clip)
             # Atomic publication on the same filesystem, without replacing an existing file.
             try:
                 os.link(temp, final)
             except FileExistsError as e:
-                raise PhoneError(f"Файл уже существует: {final}") from e
+                raise PhoneError(f"File already exists: {final}") from e
         return final
 
     def delete(self, clip):
@@ -284,8 +284,8 @@ class Phone:
             f"{FINISHED} AND _display_name='{escaped}' AND _size={clip.size} AND date_modified={clip.modified}",
         )
         if self.query(serial, f"_id={clip.id}"):
-            raise PhoneError("Android не удалил ролик.")
+            raise PhoneError("Android did not delete the video.")
         try:
             self.shell(serial, "test", "!", "-e", f"{CAMERA_DIR}/{clip.name}")
         except PhoneError as exc:
-            raise PhoneError("Не удалось подтвердить удаление файла с телефона.") from exc
+            raise PhoneError("Could not confirm the file was deleted from the phone.") from exc
